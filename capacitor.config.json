@@ -1,0 +1,8 @@
+{
+  "appId": "com.alertshield.app",
+  "appName": "Alert Shield",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

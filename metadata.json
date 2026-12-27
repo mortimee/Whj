@@ -1,0 +1,6 @@
+{
+  "name": "Alert Shield",
+  "description": "Detect and block unsolicited calls and spam messages, suppress disruptive full-screen pop-ups from system and user apps, harden privacy against phishing, and manage app whitelists and blacklists.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
