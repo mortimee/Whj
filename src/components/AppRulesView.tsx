@@ -1,9 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Ban, Minus, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react';
-import type { AppCategory, AppListStatus, AppRule } from '../types/shield';
+import type {
+  AlertShieldState,
+  AppCategory,
+  AppListStatus,
+  AppRule,
+  LaunchGateSettings,
+  SecurityEvent,
+} from '../types/shield';
+import { LaunchGatePanel } from './LaunchGatePanel';
 import { ToggleSwitch } from './ToggleSwitch';
 
 interface AppRulesViewProps {
+  state: AlertShieldState;
   apps: AppRule[];
   masterEnabled: boolean;
   onSetAppStatus: (appId: string, status: AppListStatus) => void;
@@ -11,9 +20,14 @@ interface AppRulesViewProps {
   onToggleAppNotifBlock: (appId: string, block: boolean) => void;
   onAddApp: (app: Omit<AppRule, 'id' | 'alertsSuppressedCount'>) => void;
   onRemoveApp: (appId: string) => void;
+  onUpdateGate: (patch: Partial<LaunchGateSettings>) => void;
+  onStartShieldAndRelease: () => void;
+  onAddEvent: (event: Omit<SecurityEvent, 'id' | 'timestamp'>) => void;
+  onNotify: (msg: string) => void;
 }
 
 export function AppRulesView({
+  state,
   apps,
   masterEnabled,
   onSetAppStatus,
@@ -21,6 +35,10 @@ export function AppRulesView({
   onToggleAppNotifBlock,
   onAddApp,
   onRemoveApp,
+  onUpdateGate,
+  onStartShieldAndRelease,
+  onAddEvent,
+  onNotify,
 }: AppRulesViewProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | AppListStatus>('all');
@@ -110,6 +128,15 @@ export function AppRulesView({
           </p>
         </div>
       </div>
+
+      {/* Startup Launch Gate */}
+      <LaunchGatePanel
+        state={state}
+        onUpdateGate={onUpdateGate}
+        onStartShieldAndRelease={onStartShieldAndRelease}
+        onAddEvent={onAddEvent}
+        onNotify={onNotify}
+      />
 
       {/* Main Directory Card */}
       <section className="overflow-hidden rounded-xl border border-[#E2E6EC] bg-white dark:border-[#1E2738] dark:bg-[#111826]">

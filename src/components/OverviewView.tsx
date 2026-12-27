@@ -16,6 +16,7 @@ interface OverviewViewProps {
   state: AlertShieldState;
   onToggleMaster: (enabled: boolean) => void;
   onToggleStrict: (enabled: boolean) => void;
+  onToggleLaunchGate: (enabled: boolean) => void;
   onNavigate: (view: ViewId) => void;
   onOpenAppModal: () => void;
   onClearEvents: () => void;
@@ -27,6 +28,7 @@ export function OverviewView({
   state,
   onToggleMaster,
   onToggleStrict,
+  onToggleLaunchGate,
   onNavigate,
   onOpenAppModal,
   onClearEvents,
@@ -197,6 +199,52 @@ export function OverviewView({
         </div>
       </section>
 
+      {/* Startup Launch Gate Bar */}
+      <section className="flex flex-col gap-4 rounded-xl border border-[#E2E6EC] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#1E2738] dark:bg-[#111826]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <h2 className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+              Startup Launch Gate
+            </h2>
+            <span
+              className={`text-xs font-semibold ${
+                state.launchGate.enabled && state.masterEnabled
+                  ? state.launchGate.shieldStarted
+                    ? 'text-[#15803D] dark:text-[#86EFAC]'
+                    : 'text-[#B91C1C] dark:text-[#FCA5A5]'
+                  : 'text-[#64748B] dark:text-[#94A3B8]'
+              }`}
+            >
+              ·{' '}
+              {!state.launchGate.enabled || !state.masterEnabled
+                ? 'Disabled'
+                : state.launchGate.shieldStarted
+                  ? 'Active (Shield Running)'
+                  : `Holding Apps (${state.launchGate.heldAppIds.length} queued)`}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+            Blocks apps from starting until Alert Shield initializes first. Device-wide enforcement requires Android Device Owner / MDM provisioning.
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate('apps')}
+            className="text-xs font-medium text-[#1D4ED8] hover:underline dark:text-[#93C5FD] whitespace-nowrap cursor-pointer"
+          >
+            Configure &amp; Test
+          </button>
+          <ToggleSwitch
+            checked={state.launchGate.enabled}
+            disabled={!state.masterEnabled}
+            onChange={onToggleLaunchGate}
+            label="Force apps to wait for Alert Shield to start"
+          />
+        </div>
+      </section>
+
       {/* Main Split: Modules & Recent Events */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Protection Layers */}
@@ -312,6 +360,7 @@ export function OverviewView({
                   { id: 'popup', label: 'Pop-ups' },
                   { id: 'phishing', label: 'Phishing' },
                   { id: 'notification', label: 'Alerts' },
+                  { id: 'launch-gate', label: 'Launch Gate' },
                 ] as const
               ).map((tab) => (
                 <button

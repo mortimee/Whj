@@ -560,6 +560,75 @@ export function evaluateAppAlert(
   };
 }
 
+export function evaluateAppLaunch(
+  app: AppRule,
+  state: AlertShieldState
+): { action: ThreatAction; held: boolean; reason: string } {
+  const gate = state.launchGate;
+  const isEmergencyCore =
+    app.packageId === 'com.os.cellbroadcast' || app.packageId === 'com.os.dialer';
+
+  if (app.status === 'blacklist') {
+    return {
+      action: 'blocked',
+      held: false,
+      reason: `${app.name} is blacklisted and cannot launch while Alert Shield rules are active.`,
+    };
+  }
+
+  if (!gate.enabled || !state.masterEnabled) {
+    return {
+      action: 'allowed',
+      held: false,
+      reason: 'Startup Launch Gate is disabled; app starts immediately.',
+    };
+  }
+
+  if (gate.shieldStarted) {
+    return {
+      action: 'allowed',
+      held: false,
+      reason: 'Alert Shield is already running, so app launch is permitted.',
+    };
+  }
+
+  if (isEmergencyCore && gate.exemptEmergencyApps) {
+    return {
+      action: 'allowed',
+      held: false,
+      reason: 'Emergency safety exemption allows critical dialer and broadcast alerts to start first.',
+    };
+  }
+
+  if (app.category === 'system' && !gate.includeSystemApps) {
+    return {
+      action: 'allowed',
+      held: false,
+      reason: 'System app startup is excluded from the Launch Gate policy.',
+    };
+  }
+
+  if (app.status === 'whitelist') {
+    return {
+      action: 'blocked',
+      held: gate.mode === 'hold',
+      reason:
+        gate.mode === 'hold'
+          ? `${app.name} is held in queue until Alert Shield starts (required even for whitelisted apps).`
+          : `${app.name} launch blocked until Alert Shield starts first.`,
+    };
+  }
+
+  return {
+    action: gate.mode === 'hold' ? 'suppressed' : 'blocked',
+    held: gate.mode === 'hold',
+    reason:
+      gate.mode === 'hold'
+        ? `${app.name} (${app.category} app) is held from starting until Alert Shield finishes initializing.`
+        : `${app.name} (${app.category} app) was blocked from launching before Alert Shield started.`,
+  };
+}
+
 export function formatRelativeTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;

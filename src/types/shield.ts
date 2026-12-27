@@ -14,8 +14,18 @@ export interface AppRule {
   notes?: string;
 }
 
-export type ThreatCategory = 'call' | 'sms' | 'popup' | 'phishing' | 'notification';
+export type ThreatCategory = 'call' | 'sms' | 'popup' | 'phishing' | 'notification' | 'launch-gate';
 export type ThreatAction = 'blocked' | 'suppressed' | 'quarantined' | 'flagged' | 'allowed';
+
+export interface LaunchGateSettings {
+  enabled: boolean;
+  shieldStarted: boolean;
+  autoStartOnBoot: boolean;
+  includeSystemApps: boolean;
+  exemptEmergencyApps: boolean;
+  mode: 'hold' | 'block';
+  heldAppIds: string[];
+}
 
 export interface SecurityEvent {
   id: string;
@@ -74,6 +84,7 @@ export interface AlertShieldState {
   callSms: CallSmsSettings;
   popups: PopupAlertSettings;
   protocols: SecurityProtocol[];
+  launchGate: LaunchGateSettings;
 }
 
 export interface CallAnalysisResult {

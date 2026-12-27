@@ -25,6 +25,7 @@ import type {
   AppListStatus,
   AppRule,
   CallSmsSettings,
+  LaunchGateSettings,
   PopupAlertSettings,
   SecurityEvent,
   ViewId,
@@ -76,6 +77,13 @@ function loadInitialState(): AlertShieldState {
       popups: {
         ...DEFAULT_STATE.popups,
         ...(parsed.popups || {}),
+      },
+      launchGate: {
+        ...DEFAULT_STATE.launchGate,
+        ...(parsed.launchGate || {}),
+        heldAppIds: Array.isArray(parsed.launchGate?.heldAppIds)
+          ? parsed.launchGate.heldAppIds
+          : [],
       },
       apps: Array.isArray(parsed.apps) && parsed.apps.length > 0 ? parsed.apps : DEFAULT_STATE.apps,
       events: Array.isArray(parsed.events) ? parsed.events : DEFAULT_STATE.events,
@@ -244,6 +252,47 @@ export default function App() {
       popups: { ...prev.popups, ...patch },
     }));
   }, []);
+
+  const handleUpdateLaunchGate = useCallback((patch: Partial<LaunchGateSettings>) => {
+    setState((prev) => ({
+      ...prev,
+      launchGate: { ...prev.launchGate, ...patch },
+    }));
+  }, []);
+
+  const handleStartShieldAndRelease = useCallback(() => {
+    setState((prev) => {
+      const releasedCount = prev.launchGate.heldAppIds.length;
+      const releaseEvent: SecurityEvent = {
+        id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        category: 'launch-gate',
+        source: 'Alert Shield',
+        detail:
+          releasedCount > 0
+            ? `Shield started · released ${releasedCount} queued app${releasedCount === 1 ? '' : 's'}`
+            : 'Shield started · launch gate cleared',
+        reason: 'Alert Shield is now running; eligible apps are permitted to start.',
+        action: 'allowed',
+        originType: 'system',
+      };
+      notify(
+        releasedCount > 0
+          ? `Alert Shield started and released ${releasedCount} held app${releasedCount === 1 ? '' : 's'}.`
+          : 'Alert Shield started.'
+      );
+      return {
+        ...prev,
+        masterEnabled: true,
+        launchGate: {
+          ...prev.launchGate,
+          shieldStarted: true,
+          heldAppIds: [],
+        },
+        events: [releaseEvent, ...prev.events].slice(0, 60),
+      };
+    });
+  }, [notify]);
 
   const handleToggleProtocol = useCallback((protocolId: string, enabled: boolean) => {
     setState((prev) => ({
@@ -470,6 +519,14 @@ export default function App() {
                 setState((prev) => ({ ...prev, strictMode }));
                 notify(strictMode ? 'Strict Mode enabled.' : 'Balanced Mode active.');
               }}
+              onToggleLaunchGate={(enabled) => {
+                handleUpdateLaunchGate({ enabled });
+                notify(
+                  enabled
+                    ? 'Startup Launch Gate enabled.'
+                    : 'Startup Launch Gate disabled.'
+                );
+              }}
               onNavigate={handleNavigate}
               onOpenAppModal={() => setAppModalOpen(true)}
               onClearEvents={() => {
@@ -513,6 +570,7 @@ export default function App() {
 
           {activeView === 'apps' && (
             <AppRulesView
+              state={state}
               apps={state.apps}
               masterEnabled={state.masterEnabled}
               onSetAppStatus={handleSetAppStatus}
@@ -520,6 +578,10 @@ export default function App() {
               onToggleAppNotifBlock={handleToggleAppNotifBlock}
               onAddApp={handleAddApp}
               onRemoveApp={handleRemoveApp}
+              onUpdateGate={handleUpdateLaunchGate}
+              onStartShieldAndRelease={handleStartShieldAndRelease}
+              onAddEvent={addEvent}
+              onNotify={notify}
             />
           )}
         </main>

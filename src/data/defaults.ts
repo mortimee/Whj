@@ -364,4 +364,13 @@ export const DEFAULT_STATE: AlertShieldState = {
       impact: 'Maximizes privacy by preventing external metadata leakage.',
     },
   ],
+  launchGate: {
+    enabled: true,
+    shieldStarted: true,
+    autoStartOnBoot: true,
+    includeSystemApps: false,
+    exemptEmergencyApps: true,
+    mode: 'hold',
+    heldAppIds: [],
+  },
 };
