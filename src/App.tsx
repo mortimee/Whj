@@ -253,6 +253,60 @@ export default function App() {
     }));
   }, []);
 
+  const handleBlockAllFullScreenApps = useCallback(() => {
+    setState((prev) => {
+      const keepSafety = prev.popups.alwaysAllowCriticalSafetyAlerts;
+      let changedCount = 0;
+
+      const nextApps = prev.apps.map((app) => {
+        const isCritical =
+          app.packageId === 'com.os.cellbroadcast' || app.packageId === 'com.os.dialer';
+        if (!app.usesFullScreenAlerts || (keepSafety && isCritical)) {
+          return app;
+        }
+        if (
+          app.status !== 'blacklist' ||
+          !app.blockFullScreenPopups ||
+          !app.blockDisruptiveNotifications
+        ) {
+          changedCount += 1;
+        }
+        return {
+          ...app,
+          status: 'blacklist' as AppListStatus,
+          blockFullScreenPopups: true,
+          blockDisruptiveNotifications: true,
+        };
+      });
+
+      const logEvent: SecurityEvent = {
+        id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        category: 'popup',
+        source: 'Alert Shield Policy',
+        detail: `Bulk-blocked ${changedCount} app${changedCount === 1 ? '' : 's'} with full-screen alerts`,
+        reason: keepSafety
+          ? 'All non-exempt system and user apps using full-screen alerts were blacklisted.'
+          : 'All system and user apps using full-screen alerts were blacklisted.',
+        action: 'blocked',
+        originType: 'system',
+      };
+
+      notify(
+        changedCount > 0
+          ? `Blocked ${changedCount} app${changedCount === 1 ? '' : 's'} with full-screen alerts.`
+          : 'All eligible full-screen alert apps are already blocked.'
+      );
+
+      return {
+        ...prev,
+        apps: nextApps,
+        popups: { ...prev.popups, autoBlockFullScreenApps: true },
+        events: changedCount > 0 ? [logEvent, ...prev.events].slice(0, 60) : prev.events,
+      };
+    });
+  }, [notify]);
+
   const handleUpdateLaunchGate = useCallback((patch: Partial<LaunchGateSettings>) => {
     setState((prev) => ({
       ...prev,
@@ -551,6 +605,7 @@ export default function App() {
               onUpdatePopups={handleUpdatePopups}
               onToggleAppPopupBlock={handleToggleAppPopupBlock}
               onToggleAppNotifBlock={handleToggleAppNotifBlock}
+              onBlockAllFullScreenApps={handleBlockAllFullScreenApps}
               onAddEvent={addEvent}
               onIncrementAppSuppressed={handleIncrementAppSuppressed}
               onOpenAppModal={() => setAppModalOpen(true)}
@@ -578,6 +633,7 @@ export default function App() {
               onToggleAppNotifBlock={handleToggleAppNotifBlock}
               onAddApp={handleAddApp}
               onRemoveApp={handleRemoveApp}
+              onBlockAllFullScreenApps={handleBlockAllFullScreenApps}
               onUpdateGate={handleUpdateLaunchGate}
               onStartShieldAndRelease={handleStartShieldAndRelease}
               onAddEvent={addEvent}
@@ -594,6 +650,7 @@ export default function App() {
         apps={state.apps}
         onSetAppStatus={handleSetAppStatus}
         onAddApp={handleAddApp}
+        onBlockAllFullScreenApps={handleBlockAllFullScreenApps}
         onOpenFullView={() => handleNavigate('apps')}
       />
 

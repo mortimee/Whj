@@ -20,6 +20,7 @@ interface AppRulesViewProps {
   onToggleAppNotifBlock: (appId: string, block: boolean) => void;
   onAddApp: (app: Omit<AppRule, 'id' | 'alertsSuppressedCount'>) => void;
   onRemoveApp: (appId: string) => void;
+  onBlockAllFullScreenApps: () => void;
   onUpdateGate: (patch: Partial<LaunchGateSettings>) => void;
   onStartShieldAndRelease: () => void;
   onAddEvent: (event: Omit<SecurityEvent, 'id' | 'timestamp'>) => void;
@@ -35,13 +36,14 @@ export function AppRulesView({
   onToggleAppNotifBlock,
   onAddApp,
   onRemoveApp,
+  onBlockAllFullScreenApps,
   onUpdateGate,
   onStartShieldAndRelease,
   onAddEvent,
   onNotify,
 }: AppRulesViewProps) {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | AppListStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | AppListStatus | 'fullscreen'>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | AppCategory>('all');
   const [showAddForm, setShowAddForm] = useState(false);
 
@@ -49,6 +51,7 @@ export function AppRulesView({
   const [newPkg, setNewPkg] = useState('');
   const [newCat, setNewCat] = useState<AppCategory>('user');
   const [newStatus, setNewStatus] = useState<AppListStatus>('blacklist');
+  const [newFullScreen, setNewFullScreen] = useState(true);
   const [formError, setFormError] = useState('');
 
   const summary = useMemo(
@@ -64,7 +67,11 @@ export function AppRulesView({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return apps.filter((a) => {
-      if (statusFilter !== 'all' && a.status !== statusFilter) return false;
+      if (statusFilter === 'fullscreen') {
+        if (!a.usesFullScreenAlerts) return false;
+      } else if (statusFilter !== 'all' && a.status !== statusFilter) {
+        return false;
+      }
       if (categoryFilter !== 'all' && a.category !== categoryFilter) return false;
       if (q && !a.name.toLowerCase().includes(q) && !a.packageId.toLowerCase().includes(q)) {
         return false;
@@ -87,14 +94,16 @@ export function AppRulesView({
       packageId: pkg,
       category: newCat,
       status: newStatus,
-      blockFullScreenPopups: newStatus !== 'whitelist',
+      blockFullScreenPopups: newStatus !== 'whitelist' || newFullScreen,
       blockDisruptiveNotifications: newStatus === 'blacklist',
+      usesFullScreenAlerts: newFullScreen,
       notes: 'Custom app policy rule.',
     });
     setNewName('');
     setNewPkg('');
     setNewCat('user');
     setNewStatus('blacklist');
+    setNewFullScreen(true);
     setFormError('');
     setShowAddForm(false);
   };
@@ -150,14 +159,24 @@ export function AppRulesView({
                 Assign trust levels and fine-tune full-screen pop-up or notification restrictions for every app.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAddForm((prev) => !prev)}
-              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 text-xs font-medium text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              {showAddForm ? 'Close Form' : 'Add App'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onBlockAllFullScreenApps}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#B91C1C] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#991B1B] whitespace-nowrap cursor-pointer"
+              >
+                <Ban className="h-3.5 w-3.5" />
+                Block Full-Screen Apps
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAddForm((prev) => !prev)}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 text-xs font-medium text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                {showAddForm ? 'Close Form' : 'Add App'}
+              </button>
+            </div>
           </div>
 
           {showAddForm && (
@@ -219,12 +238,16 @@ export function AppRulesView({
                   <option value="default">Standard</option>
                 </select>
               </div>
-              {formError && (
-                <p className="sm:col-span-12 text-xs text-[#B91C1C] dark:text-[#FCA5A5]">
-                  {formError}
-                </p>
-              )}
-              <div className="sm:col-span-12 flex justify-end">
+              <div className="sm:col-span-12 flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex items-center gap-2 text-xs text-[#475569] dark:text-[#CBD5E1] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newFullScreen}
+                    onChange={(e) => setNewFullScreen(e.target.checked)}
+                    className="h-4 w-4 rounded accent-[#B91C1C]"
+                  />
+                  App sends full-screen alerts or overlays
+                </label>
                 <button
                   type="submit"
                   className="h-9 rounded-lg bg-[#0F172A] px-4 text-xs font-medium text-white hover:bg-[#1E293B] dark:bg-[#1D4ED8] dark:hover:bg-[#1E40AF] cursor-pointer"
@@ -232,6 +255,11 @@ export function AppRulesView({
                   Add to List
                 </button>
               </div>
+              {formError && (
+                <p className="sm:col-span-12 text-xs text-[#B91C1C] dark:text-[#FCA5A5]">
+                  {formError}
+                </p>
+              )}
             </form>
           )}
 
@@ -251,6 +279,7 @@ export function AppRulesView({
                 {(
                   [
                     { id: 'all', label: 'All' },
+                    { id: 'fullscreen', label: 'Full-Screen Alerts' },
                     { id: 'whitelist', label: 'Whitelisted' },
                     { id: 'blacklist', label: 'Blacklisted' },
                     { id: 'default', label: 'Standard' },
@@ -338,7 +367,8 @@ export function AppRulesView({
                         {app.name}
                       </p>
                       <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                        <span className="capitalize">{app.category} app</span> ·{' '}
+                        <span className="capitalize">{app.category} app</span>
+                        {app.usesFullScreenAlerts ? ' · Full-screen alerts' : ''} ·{' '}
                         <span className="font-mono">{app.packageId}</span>
                       </p>
                     </td>

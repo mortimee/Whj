@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BellOff, Clock, EyeOff, SlidersHorizontal } from 'lucide-react';
+import { Ban, BellOff, Clock, EyeOff, SlidersHorizontal } from 'lucide-react';
 import type {
   AlertShieldState,
   PopupAlertSettings,
@@ -14,6 +14,7 @@ interface PopupsAlertsViewProps {
   onUpdatePopups: (patch: Partial<PopupAlertSettings>) => void;
   onToggleAppPopupBlock: (appId: string, block: boolean) => void;
   onToggleAppNotifBlock: (appId: string, block: boolean) => void;
+  onBlockAllFullScreenApps: () => void;
   onAddEvent: (event: Omit<SecurityEvent, 'id' | 'timestamp'>) => void;
   onIncrementAppSuppressed: (appId: string) => void;
   onOpenAppModal: () => void;
@@ -27,6 +28,7 @@ export function PopupsAlertsView({
   onUpdatePopups,
   onToggleAppPopupBlock,
   onToggleAppNotifBlock,
+  onBlockAllFullScreenApps,
   onAddEvent,
   onIncrementAppSuppressed,
   onOpenAppModal,
@@ -48,6 +50,13 @@ export function PopupsAlertsView({
 
   const systemApps = apps.filter((a) => a.category === 'system');
   const userApps = apps.filter((a) => a.category === 'user');
+  const fullScreenApps = apps.filter((a) => a.usesFullScreenAlerts);
+  const eligibleUnblockedFullScreen = fullScreenApps.filter((a) => {
+    const isCritical =
+      a.packageId === 'com.os.cellbroadcast' || a.packageId === 'com.os.dialer';
+    if (popups.alwaysAllowCriticalSafetyAlerts && isCritical) return false;
+    return a.status !== 'blacklist';
+  });
 
   const handleSimulate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,6 +94,34 @@ export function PopupsAlertsView({
 
   return (
     <div className="space-y-6">
+      {/* One-Click Blocker for Apps Using Full-Screen Alerts */}
+      <section className="flex flex-col gap-4 rounded-xl border border-[#E2E6EC] bg-white p-5 sm:flex-row sm:items-center sm:justify-between dark:border-[#1E2738] dark:bg-[#111826]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <h2 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+              Block Apps With Full-Screen Alerts
+            </h2>
+            <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+              · {fullScreenApps.length} detected
+            </span>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8]">
+            {eligibleUnblockedFullScreen.length > 0
+              ? `${eligibleUnblockedFullScreen.length} non-exempt app${eligibleUnblockedFullScreen.length === 1 ? '' : 's'} with full-screen alert capability ${eligibleUnblockedFullScreen.length === 1 ? 'is' : 'are'} not blacklisted yet.`
+              : 'All non-exempt system and user apps using full-screen alerts are currently blacklisted.'}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onBlockAllFullScreenApps}
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#B91C1C] px-4 text-xs font-medium text-white transition-colors hover:bg-[#991B1B] whitespace-nowrap cursor-pointer sm:text-sm"
+        >
+          <Ban className="h-4 w-4 shrink-0" />
+          Block Full-Screen Apps
+        </button>
+      </section>
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Global Suppressor Rules */}
         <section className="rounded-xl border border-[#E2E6EC] bg-white lg:col-span-7 dark:border-[#1E2738] dark:bg-[#111826]">
@@ -109,6 +146,11 @@ export function PopupsAlertsView({
 
           <div className="divide-y divide-[#EAEEF4] dark:divide-[#1C2536]">
             {[
+              {
+                key: 'autoBlockFullScreenApps' as const,
+                title: 'Auto-Block Apps With Full-Screen Alert Permission',
+                desc: 'Automatically block any non-whitelisted system or user app that declares full-screen alert capability.',
+              },
               {
                 key: 'blockSystemFullScreenPopups' as const,
                 title: 'Block System App Full-Screen Pop-ups',
@@ -333,7 +375,8 @@ export function PopupsAlertsView({
                           {app.name}
                         </p>
                         <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#94A3B8] capitalize">
-                          {app.status === 'default' ? 'Standard' : app.status} ·{' '}
+                          {app.status === 'default' ? 'Standard' : app.status}
+                          {app.usesFullScreenAlerts ? ' · Full-screen alerts' : ''} ·{' '}
                           <span className="tabular-nums">{app.alertsSuppressedCount}</span> muted
                         </p>
                       </td>

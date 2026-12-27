@@ -9,6 +9,7 @@ export interface AppRule {
   status: AppListStatus;
   blockFullScreenPopups: boolean;
   blockDisruptiveNotifications: boolean;
+  usesFullScreenAlerts?: boolean;
   lastAlertAt?: string;
   alertsSuppressedCount: number;
   notes?: string;
@@ -53,6 +54,7 @@ export interface CallSmsSettings {
 }
 
 export interface PopupAlertSettings {
+  autoBlockFullScreenApps: boolean;
   blockSystemFullScreenPopups: boolean;
   blockUserFullScreenPopups: boolean;
   suppressHeadsUpBanners: boolean;

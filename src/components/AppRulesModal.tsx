@@ -8,6 +8,7 @@ interface AppRulesModalProps {
   apps: AppRule[];
   onSetAppStatus: (appId: string, status: AppListStatus) => void;
   onAddApp: (app: Omit<AppRule, 'id' | 'alertsSuppressedCount'>) => void;
+  onBlockAllFullScreenApps: () => void;
   onOpenFullView: () => void;
 }
 
@@ -17,10 +18,11 @@ export function AppRulesModal({
   apps,
   onSetAppStatus,
   onAddApp,
+  onBlockAllFullScreenApps,
   onOpenFullView,
 }: AppRulesModalProps) {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | AppListStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | AppListStatus | 'fullscreen'>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | AppCategory>('all');
   const [showAddForm, setShowAddForm] = useState(false);
 
@@ -28,12 +30,17 @@ export function AppRulesModal({
   const [newPackage, setNewPackage] = useState('');
   const [newCategory, setNewCategory] = useState<AppCategory>('user');
   const [newStatus, setNewStatus] = useState<AppListStatus>('blacklist');
+  const [newFullScreen, setNewFullScreen] = useState(true);
   const [formError, setFormError] = useState('');
 
   const filteredApps = useMemo(() => {
     const q = search.trim().toLowerCase();
     return apps.filter((app) => {
-      if (statusFilter !== 'all' && app.status !== statusFilter) return false;
+      if (statusFilter === 'fullscreen') {
+        if (!app.usesFullScreenAlerts) return false;
+      } else if (statusFilter !== 'all' && app.status !== statusFilter) {
+        return false;
+      }
       if (categoryFilter !== 'all' && app.category !== categoryFilter) return false;
       if (q && !app.name.toLowerCase().includes(q) && !app.packageId.toLowerCase().includes(q)) {
         return false;
@@ -65,14 +72,16 @@ export function AppRulesModal({
       packageId: trimmedPkg,
       category: newCategory,
       status: newStatus,
-      blockFullScreenPopups: newStatus !== 'whitelist',
+      blockFullScreenPopups: newStatus !== 'whitelist' || newFullScreen,
       blockDisruptiveNotifications: newStatus === 'blacklist',
+      usesFullScreenAlerts: newFullScreen,
       notes: 'Added manually via App Lists Manager.',
     });
     setNewName('');
     setNewPackage('');
     setNewCategory('user');
     setNewStatus('blacklist');
+    setNewFullScreen(true);
     setFormError('');
     setShowAddForm(false);
   };
@@ -120,7 +129,7 @@ export function AppRulesModal({
 
         {/* Search & Filters */}
         <div className="flex flex-col gap-3 border-b border-[#E6EAF0] bg-[#FAFBFD] px-6 py-4 dark:border-[#1E2738] dark:bg-[#0D131F]">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
               <input
@@ -131,14 +140,24 @@ export function AppRulesModal({
                 className="h-10 w-full rounded-lg border border-[#D8DEE7] bg-white pl-9 pr-3 text-sm text-[#0F172A] placeholder:text-[#94A3B8] dark:border-[#263145] dark:bg-[#111826] dark:text-[#F1F5F9]"
               />
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAddForm((prev) => !prev)}
-              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 text-sm font-medium text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              {showAddForm ? 'Cancel' : 'Add App'}
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onBlockAllFullScreenApps}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#B91C1C] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#991B1B] whitespace-nowrap cursor-pointer"
+              >
+                <Ban className="h-3.5 w-3.5" />
+                Block Full-Screen
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAddForm((prev) => !prev)}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 text-sm font-medium text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                {showAddForm ? 'Cancel' : 'Add App'}
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -146,6 +165,7 @@ export function AppRulesModal({
               {(
                 [
                   { id: 'all', label: 'All' },
+                  { id: 'fullscreen', label: 'Full-Screen' },
                   { id: 'whitelist', label: 'Whitelisted' },
                   { id: 'blacklist', label: 'Blacklisted' },
                   { id: 'default', label: 'Standard' },
@@ -249,12 +269,16 @@ export function AppRulesModal({
                   <option value="default">Standard</option>
                 </select>
               </div>
-              {formError && (
-                <p className="sm:col-span-12 text-xs text-[#B91C1C] dark:text-[#FCA5A5]">
-                  {formError}
-                </p>
-              )}
-              <div className="sm:col-span-12 flex justify-end">
+              <div className="sm:col-span-12 flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex items-center gap-2 text-xs text-[#475569] dark:text-[#CBD5E1] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newFullScreen}
+                    onChange={(e) => setNewFullScreen(e.target.checked)}
+                    className="h-4 w-4 rounded accent-[#B91C1C]"
+                  />
+                  App sends full-screen alerts
+                </label>
                 <button
                   type="submit"
                   className="h-9 rounded-lg bg-[#0F172A] px-4 text-xs font-medium text-white transition-colors hover:bg-[#1E293B] dark:bg-[#1D4ED8] dark:hover:bg-[#1E40AF] cursor-pointer"
@@ -262,6 +286,11 @@ export function AppRulesModal({
                   Save App Rule
                 </button>
               </div>
+              {formError && (
+                <p className="sm:col-span-12 text-xs text-[#B91C1C] dark:text-[#FCA5A5]">
+                  {formError}
+                </p>
+              )}
             </form>
           )}
         </div>
@@ -291,6 +320,12 @@ export function AppRulesModal({
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
                     <span className="capitalize">{app.category} app</span>
+                    {app.usesFullScreenAlerts && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>Full-screen alerts</span>
+                      </>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span className="font-mono text-[11px] truncate max-w-[240px]">
                       {app.packageId}

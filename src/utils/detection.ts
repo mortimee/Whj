@@ -527,6 +527,13 @@ export function evaluateAppAlert(
     };
   }
 
+  if (app.usesFullScreenAlerts && state.popups.autoBlockFullScreenApps) {
+    return {
+      action: 'blocked',
+      reason: `${app.name} uses full-screen alert permissions and is blocked by your Auto-Block Full-Screen Alert Apps rule.`,
+    };
+  }
+
   if (alertKind === 'fullscreen-popup') {
     const globalBlock =
       app.category === 'system'
